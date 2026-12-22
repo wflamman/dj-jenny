@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DJ Jenny</title>
+<meta name="claude:search" content="A keyboard rhythm game for PC where you play DJ Jenny, a music bot. Hit falling arrow notes, and accept or reject shaking song request cards before they expire. Neon club look with a 3D note highway.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#07060f;color:#f4f2ff;font:500 14px Manrope,system-ui,sans-serif;user-select:none}
+canvas{position:fixed;inset:0;width:100vw;height:100vh}
+h1,h2,.big{font-family:Unbounded,Manrope,sans-serif}
+.glass{background:linear-gradient(160deg,#ffffff14,#ffffff06);border:1px solid #ffffff1f;border-radius:18px;backdrop-filter:blur(16px);box-shadow:0 20px 50px #0008}
+.label{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#9d98c4;font-weight:800}
+.panel{position:fixed;padding:16px 20px;width:250px;z-index:1}
+#left{top:20px;left:20px}#right{top:20px;right:20px;text-align:right}
+#score{font-size:34px;font-weight:800;line-height:1.3}
+#combo{color:#ffd166;font-weight:800;min-height:20px}
+#song{font-size:15px;font-weight:800;margin:6px 0 10px;line-height:1.4}
+.bar{height:6px;border-radius:9px;background:#ffffff14;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:9px}
+#prog{background:linear-gradient(90deg,#7c5cff,#ff4fd8)}
+#next{margin-top:10px;color:#5df2d6;font-weight:800;min-height:20px}
+#vibebox{position:fixed;top:20px;left:50%;transform:translateX(-50%);width:min(340px,28vw);text-align:center;z-index:1}
+#vibebox .bar{height:10px;margin-top:8px}
+#jenny{position:fixed;left:50%;top:66px;height:calc(44vh - 56px);aspect-ratio:4/3;transform:translateX(-50%);pointer-events:none}
+#bot{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 22px #7c5cff77)}
+#say{position:absolute;left:73%;top:22%;width:190px;padding:10px 14px;border-radius:16px 16px 16px 3px;font-weight:700;line-height:1.4}
+.disc{transform-box:fill-box;transform-origin:center;animation:spin 2.4s linear infinite}
+@keyframes spin{to{rotate:360deg}}
+#keys{position:fixed;right:30px;bottom:26px;color:#9d98c4;line-height:2.1;text-align:right;z-index:1}
+kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:7px;border:1px solid #ffffff33;border-bottom-width:3px;background:#ffffff12;color:#fff;font:800 12px Manrope,sans-serif;text-align:center}
+.card{position:fixed;width:250px;padding:15px 16px;z-index:2;opacity:.62;transition:opacity .2s,border-color .2s;--c:#5df2d6}
+.card.active{opacity:1;border-color:var(--c);box-shadow:0 0 34px color-mix(in srgb,var(--c) 45%,transparent),0 20px 50px #000a}
+.card.bad{--c:#ff4568;background:repeating-linear-gradient(135deg,#ff456826 0 12px,#1a0610e6 12px 24px)}
+.card h2{font-size:14px;line-height:1.45;margin:6px 0 10px}
+.tag{float:right;font-size:10px;font-weight:800;letter-spacing:.12em;padding:2px 8px;border-radius:20px;background:var(--c);color:#120a18}
+.card .bar i{background:var(--c);width:100%}
+.act{display:flex;justify-content:space-between;margin-top:11px;font-weight:800;font-size:12px;visibility:hidden}
+.active .act{visibility:visible}
+.float{position:fixed;z-index:3;font:800 20px Unbounded,sans-serif;pointer-events:none;animation:up 1.1s ease-out forwards;transform:translateX(-50%);white-space:nowrap}
+@keyframes up{to{translate:0 -60px;opacity:0}}
+#overlay{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#07060fb8;backdrop-filter:blur(8px)}
+#modal{width:min(560px,92vw);padding:40px;text-align:center;line-height:1.7}
+h1{font-size:52px;font-weight:800;background:linear-gradient(90deg,#5df2d6,#7c5cff,#ff4fd8);-webkit-background-clip:text;background-clip:text;color:transparent}
+#intro{margin:14px 0;color:#cbc7e8}
+button{margin-top:14px;border:0;border-radius:40px;padding:15px 38px;cursor:pointer;color:#fff;font:800 14px Unbounded,sans-serif;background:linear-gradient(90deg,#7c5cff,#ff4fd8);box-shadow:0 8px 30px #ff4fd855}
+button:hover{filter:brightness(1.15)}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="panel glass" id="left"><div class="label">Score</div><div class="big" id="score">0</div><div id="combo"></div></div>
+<div class="panel glass" id="right"><div class="label">Now playing</div><div class="big" id="song">Nothing yet</div><div class="bar"><i id="prog"></i></div><div id="next"></div></div>
+<div id="vibebox"><div class="label">Channel vibe</div><div class="bar"><i id="vibe"></i></div></div>
+<div id="cards"></div>
+<div id="jenny">
+<svg id="bot" viewBox="0 0 400 300" aria-label="Jenny, an anime style DJ android">
+ <defs>
+  <linearGradient id="hair" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3efff"/><stop offset=".55" stop-color="#b9a7ff"/><stop offset="1" stop-color="#5df2d6"/></linearGradient>
+  <linearGradient id="coat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34275f"/><stop offset="1" stop-color="#17102e"/></linearGradient>
+  <linearGradient id="iris" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b3541e"/><stop offset="1" stop-color="#ffd166"/></linearGradient>
+ </defs>
+ <g id="body">
+  <g id="head">
+   <path d="M200 24C140 24 126 76 130 126C132 156 122 176 108 190C136 194 158 180 162 160L238 160C246 184 272 196 298 186C276 168 270 146 271 116C272 62 250 24 200 24Z" fill="url(#hair)"/>
+  </g>
+  <path d="M186 138h28v34h-28z" fill="#f2c3ad"/>
+  <path d="M112 262C114 196 140 172 180 162L200 186L220 162C260 172 286 196 288 262Z" fill="url(#coat)" stroke="#ff4fd8" stroke-width="3"/>
+  <path d="M180 162L200 186L220 162L216 250H184Z" fill="#0d0a1c"/>
+  <path d="M180 160L162 176L192 214L200 186ZM220 160L238 176L208 214L200 186Z" fill="#4a3788" stroke="#5df2d6" stroke-width="2"/>
+  <path d="M135 205l20 6M265 205l-20 6" stroke="#5df2d6" stroke-width="5" stroke-linecap="round"/>
+ </g>
+ <g id="head2">
+  <path d="M157 82C157 56 176 48 200 48S243 56 243 82C244 118 226 142 200 152C174 142 156 118 157 82Z" fill="#ffdcc8"/>
+  <g id="face"></g>
+  <path d="M153 100C142 54 166 32 202 32C240 32 260 58 249 108C244 90 238 80 232 68C230 80 224 88 214 92C218 80 216 70 212 62C200 80 180 90 162 90C160 98 157 106 156 124C148 118 146 108 153 100Z" fill="url(#hair)"/>
+  <path d="M176 40C168 52 164 66 164 80" stroke="#5df2d6" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <path d="M146 88C142 4 258 4 254 88" fill="none" stroke="#2a2150" stroke-width="11" stroke-linecap="round"/>
+  <path d="M146 88C142 4 258 4 254 88" fill="none" stroke="#ff4fd8" stroke-width="3"/>
+  <g fill="#211a3d" stroke="#ff4fd8" stroke-width="3"><rect x="132" y="76" width="24" height="46" rx="12"/><rect x="244" y="76" width="24" height="46" rx="12"/></g>
+  <circle class="led" cx="144" cy="99" r="5" fill="#5df2d6"/><circle class="led" cx="256" cy="99" r="5" fill="#5df2d6"/>
+  <path d="M262 80L282 46" stroke="#b9a7ff" stroke-width="3"/><circle cx="283" cy="44" r="5" fill="#5df2d6"/>
+ </g>
+ <path d="M38 238H362L392 300H8Z" fill="#120d26" stroke="#7c5cff" stroke-width="3"/>
+ <g transform="translate(92 260) scale(1 .34)"><g class="disc"><circle r="48" fill="#08060f" stroke="#ff4fd8" stroke-width="4"/><circle r="30" fill="none" stroke="#ffffff30" stroke-width="3"/><circle r="14" fill="#ff4fd8"/><path d="M0-44V-18" stroke="#fff" stroke-width="5"/></g></g>
+ <g transform="translate(308 260) scale(1 .34)"><g class="disc"><circle r="48" fill="#08060f" stroke="#5df2d6" stroke-width="4"/><circle r="30" fill="none" stroke="#ffffff30" stroke-width="3"/><circle r="14" fill="#5df2d6"/><path d="M0-44V-18" stroke="#fff" stroke-width="5"/></g></g>
+ <g stroke="#34275f" stroke-width="22" fill="none" stroke-linecap="round">
+  <path id="armL" d="M135 206Q92 214 100 248"/><path id="armR" d="M265 206Q308 214 300 248"/>
+ </g>
+ <circle id="handL" cx="101" cy="253" r="11" fill="#ffdcc8"/><circle id="handR" cx="299" cy="253" r="11" fill="#ffdcc8"/>
+ <g fill="#5df2d6"><rect class="eq" x="165" y="255" width="9" height="28"/><rect class="eq" x="180" y="255" width="9" height="28"/><rect class="eq" x="195" y="255" width="9" height="28"/><rect class="eq" x="210" y="255" width="9" height="28"/><rect class="eq" x="225" y="255" width="9" height="28"/></g>
+</svg>
+<div class="glass" id="say">Jenny is waiting.</div>
+</div>
+<div id="keys"><kbd>←</kbd> <kbd>↓</kbd> <kbd>↑</kbd> <kbd>→</kbd> hit notes<br><kbd>Q</kbd> accept · <kbd>R</kbd> reject<br><kbd>Esc</kbd> pause</div>
+<div id="overlay"><div id="modal" class="glass">
+  <h1>DJ JENNY</h1>
+  <div id="intro">Right hand on the <b>arrow keys</b> to hit the notes.<br>Left hand on <kbd>Q</kbd> and <kbd>R</kbd> for song requests.<br>Accept the good ones before they shake themselves apart.<br>Reject the <b style="color:#ff4568">CURSED</b> ones. Ignoring a request costs points.</div>
+  <div id="best" class="label"></div>
+  <button id="start">JOIN VOICE CHANNEL</button>
+</div></div>
+<script>
+// ---------- EDIT THESE: your inside jokes live here ----------
+const FRIENDS = ["xX_Steve_Xx", "MicEater", "AFK_Andy", "BassBoosted", "Kevin"];
+const SONGS = [ // bpm = speed, root = key (MIDI), density = notes per beat (1 or 2)
+  {name:"Creeper Rave",           bpm:128, root:57, density:1, wave:"square",   color:"#3ddc84"},
+  {name:"Midnight in the Nether", bpm:96,  root:50, density:2, wave:"sawtooth", color:"#ff6b4a"},
+  {name:"Jenny From The Server",  bpm:112, root:60, density:1, wave:"triangle", color:"#ff79c6"},
+  {name:"Diamond Pickaxe Funk",   bpm:104, root:55, density:2, wave:"square",   color:"#4ad7ff"},
+  {name:"Lag Spike (VIP Mix)",    bpm:140, root:52, density:1, wave:"sawtooth", color:"#c792ff"},
+  {name:"Elytra Speedcore",       bpm:158, root:59, density:1, wave:"square",   color:"#ffd23f"},
+];
+const CURSED = ["10 HOUR Villager Noises", "earrape_final_v2.mp3", "Baby Zombie ASMR", "Kevin's Mixtape", "Silence (Extended)", "Dial-up Modem Remix"];
+const SAY = {
+  start:["Jenny has joined the channel.","Jenny: ok, who wants music?"],
+  good:["Jenny: ooh, good pick.","Jenny: added to the queue!","Jenny: finally, some taste."],
+  cursed:["Jenny: why would you let me play that.","Jenny: I am filing a complaint."],
+  rejected:["Jenny: blocked. Thank you.","Jenny: not in MY voice channel."],
+  snub:["Someone: wow ok, rude","Someone: jenny hates me"],
+  miss:["Jenny: my circuits...","Jenny: are your hands lagging?","Kevin: boooo"],
+  streak:["Jenny: WE ARE SO BACK","Jenny: don't stop now!"],
+  expired:["Jenny: you left them on read.","Jenny: hello?? requests??"],
+  mix:["Jenny: mixing it in...","Jenny: transition time!"],
+};
+// -------------------------------------------------------------
+const $ = id => document.getElementById(id);
+const pick = a => a[Math.random()*a.length|0];
+const rand = (a,b) => a + Math.random()*(b-a);
+const KEYS = ["ArrowLeft","ArrowDown","ArrowUp","ArrowRight"];
+const COLORS = ["#ff4fd8","#7c9cff","#5df2d6","#ffd166"];
+const ANGLE = [-Math.PI/2, Math.PI, 0, Math.PI/2];
+const SCALE = [0,3,5,7,10,12,15];
+const LEAD = 1.8, PERFECT = .06, GOOD = .14, LIFE = 6;
+const eye = x => `<ellipse cx="${x}" cy="102" rx="10" ry="12" fill="#fff"/><ellipse cx="${x}" cy="104" rx="8" ry="11" fill="url(#iris)"/><ellipse cx="${x}" cy="105" rx="3.5" ry="6" fill="#3a1606"/><circle cx="${x-3}" cy="99" r="3.2" fill="#fff"/><path d="M${x-13} 94Q${x} 84 ${x+13} 93" stroke="#2a1d4a" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+const blush = '<g fill="#ff6f91" opacity=".45"><ellipse cx="169" cy="118" rx="8" ry="4"/><ellipse cx="231" cy="118" rx="8" ry="4"/></g>';
+const line = d => `<path d="${d}" stroke="#2a1d4a" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+const FACES = {
+  ok: eye(180)+eye(220)+blush+line("M192 129Q200 135 208 129"),
+  blink: line("M168 103Q180 108 192 103M208 103Q220 108 232 103")+blush+line("M192 129Q200 135 208 129"),
+  happy: line("M168 106Q180 90 192 106M208 106Q220 90 232 106")+blush+'<path d="M188 126Q200 146 212 126Z" fill="#8a2448"/>',
+  sad: line("M170 95L190 103L170 111M230 95L210 103L230 111M188 135Q200 124 212 135")+'<path d="M242 62q9 14 0 18q-9-4 0-18z" fill="#8fd8ff"/>'
+};
+const cv = $("c"), g = cv.getContext("2d");
+let ac, noise, out, st = null, W = 0, H = 0, sparks = [], moodUntil = 0;
+const flash = [0,0,0,0], held = [false,false,false,false];
+
+function resize(){
+  const d = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight; cv.width = W*d; cv.height = H*d; g.setTransform(d,0,0,d,0,0);
+}
+addEventListener("resize", resize);
+
+// ---------- audio ----------
+const freq = m => 440*Math.pow(2,(m-69)/12);
+function env(node, t, vol, len){
+  const a = ac.createGain();
+  a.gain.setValueAtTime(vol, t);
+  a.gain.exponentialRampToValueAtTime(.001, t+len);
+  node.connect(a).connect(out);
+}
+function tone(t, midi, len, wave, vol, slide){
+  const o = ac.createOscillator(); o.type = wave;
+  o.frequency.setValueAtTime(freq(midi), t);
+  if(slide) o.frequency.exponentialRampToValueAtTime(slide, t+len);
+  env(o, t, vol, len); o.start(t); o.stop(t+len);
+}
+function hat(t, vol, len){
+  const s = ac.createBufferSource(); s.buffer = noise;
+  const f = ac.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 5000;
+  s.connect(f); env(f, t, vol, len); s.start(t); s.stop(t+len);
+}
+
+// ---------- songs ----------
+// Each song gets its own volume bus so it can be cut off cleanly when mixing.
+// The notes you hit ARE the melody, built fresh every time.
+function makeSong(song, at){
+  const bus = ac.createGain(); bus.connect(st.master); out = bus;
+  const beat = 60/song.bpm, step = beat/2, total = 96; // 12 bars
+  const motif = () => Array.from({length:8}, (_,i) => {
+    const on = song.density === 2 ? (i%2===0 || Math.random()<.4) : (i%2===0 && Math.random()<.9);
+    return on ? Math.random()*SCALE.length|0 : -1;
+  });
+  const A = motif(), B = motif(), lead = at + LEAD, s = {song, bus, step, from:at, lead};
+  for(let t=at;t<lead-step/2;t+=beat) hat(t, .18, .08);               // count-in
+  let last = -1;
+  for(let i=0;i<total;i++){
+    const t = lead + i*step, bar = i/8|0;
+    if(i%2===0) tone(t, 40, .18, "sine", i%4 ? .25 : .5, 40);         // kick
+    if(i%4===2) hat(t, .22, .12);                                     // snare
+    if(i%2===1) hat(t, .07, .04);
+    tone(t, song.root-24+[0,0,5,3][bar%4]+(i%2?12:0), step*.8, "triangle", .14); // bass
+    const n = (bar%4===3 ? B : A)[i%8];
+    if(n<0) continue;
+    let lane = Math.min(3, n*4/SCALE.length|0);
+    if(lane===last && Math.random()<.5) lane = (lane+1+(Math.random()*3|0))%4;
+    last = lane;
+    st.notes.push({t, lane, midi:song.root+SCALE[n], wave:song.wave, s});
+    tone(t, song.root+SCALE[n], step*.9, song.wave, .045);
+  }
+  s.until = lead + total*step + .3;
+  return s;
+}
+// Change song on the first bar line that is off screen, so no visible note vanishes.
+function mixIn(song){
+  const c = st.cur, bar = c.step*8;
+  if(st.next){ st.next.bus.disconnect(); st.notes = st.notes.filter(n=>n.s!==st.next); }
+  const at = c.lead + Math.ceil((ac.currentTime+LEAD+.1-c.lead)/bar)*bar;
+  c.bus.gain.cancelScheduledValues(0);
+  c.bus.gain.setValueAtTime(1, ac.currentTime);
+  c.bus.gain.setValueAtTime(0, at);
+  st.notes = st.notes.filter(n => n.s!==c || n.t<at-.01);
+  st.next = makeSong(song, at);
+}
+function promote(){
+  const old = st.cur.bus;
+  st.cur = st.next; st.next = null; st.songs++;
+  setTimeout(()=>old.disconnect(), 500);
+  showSong();
+}
+function showSong(){
+  $("song").textContent = st.cur.song.name;
+  $("song").style.color = st.cur.song.color;
+  popup(st.cur.song.name, st.cur.song.color, W/2, H*.52);
+}
+
+// ---------- feedback ----------
+function say(k){ $("say").textContent = pick(SAY[k]); }
+function mood(face){ $("face").innerHTML = FACES[face]; $("face").dataset.f = face; moodUntil = performance.now()+1200; }
+function popup(text, color, x, y){
+  const e = document.createElement("div");
+  e.className = "float"; e.textContent = text;
+  e.style.cssText = `left:${x}px;top:${y}px;color:${color};text-shadow:0 0 20px ${color}`;
+  document.body.append(e); setTimeout(()=>e.remove(), 1100);
+}
+function vibe(d){ st.vibe = Math.max(0, Math.min(100, st.vibe+d)); }
+function points(p){ st.score = Math.max(0, st.score+p); }
+function hud(){
+  $("score").textContent = st.score.toLocaleString("en-US");
+  $("combo").textContent = st.combo>1 ? st.combo+" combo · x"+mult() : "";
+  $("vibe").style.width = st.vibe+"%";
+  $("vibe").style.background = st.vibe>35 ? "linear-gradient(90deg,#7c5cff,#5df2d6)" : "#ff4568";
+}
+const mult = () => 1+Math.min(3, st.combo/10|0);
+
+// ---------- request cards ----------
+function spawn(now){
+  const side = Math.min(W*.5-Math.max(170,hw()/2), W/2), maxX = Math.max(12, side-262);
+  let x, y, tries = 0;
+  do{ // random spot in a side gutter, not on top of another card
+    x = rand(12, maxX); if(Math.random()<.5) x = W-250-x;
+    y = rand(175, Math.max(180, H-320));
+  }while(++tries<30 && st.cards.some(c => Math.abs(c.x-x)<260 && Math.abs(c.y-y)<165));
+  const cursed = Math.random() < .35;
+  const taken = [st.cur.song.name, st.next?.song.name, ...st.cards.map(c=>c.song.name)];
+  const free = SONGS.filter(s=>!taken.includes(s.name));
+  const song = cursed ? {...pick(SONGS), name:pick(CURSED)} : pick(free.length ? free : SONGS);
+  const el = document.createElement("div");
+  el.className = "card glass" + (cursed?" bad":"");
+  el.innerHTML = `<span class="tag">${cursed?"☠ CURSED":"♪ REQUEST"}</span><div class="label"></div><h2></h2><div class="bar"><i></i></div><div class="act"><span><kbd>Q</kbd> Accept</span><span><kbd>R</kbd> Reject</span></div>`;
+  el.querySelector(".label").textContent = pick(FRIENDS);
+  el.querySelector("h2").textContent = song.name;
+  el.style.left = x+"px"; el.style.top = y+"px";
+  $("cards").append(el);
+  st.cards.push({el, x, y, song, cursed, until:now+LIFE, fill:el.querySelector("i")});
+  out = st.master; tone(now, 84, .15, "sine", .12);
+}
+function drop(card){ st.cards.splice(st.cards.indexOf(card),1); card.el.remove(); }
+function answer(yes){
+  if(!st || ac.state!=="running" || !st.cards.length) return;
+  const c = st.cards[0]; // oldest card = the highlighted one
+  let p, v, k, face;
+  if(yes && !c.cursed){ p=300; v=8; k="good"; face="happy"; out = st.master; mixIn(c.song); say("mix"); }
+  else if(yes){ p=-500; v=-20; k="cursed"; face="sad"; out = st.master; tone(ac.currentTime, 48, .8, "sawtooth", .3, 30); }
+  else if(c.cursed){ p=250; v=5; k="rejected"; face="happy"; }
+  else { p=-100; v=-4; k="snub"; face="sad"; }
+  points(p); vibe(v); say(k); mood(face);
+  popup((p>0?"+":"")+p, p>0?"#5df2d6":"#ff4568", c.x+125, c.y);
+  drop(c); hud();
+}
+
+// ---------- gameplay ----------
+function judge(text, color){ st.judge = {text, color, t:ac.currentTime}; }
+function miss(){ st.combo=0; vibe(-4); judge("MISS","#ff4568"); if(Math.random()<.25){ say("miss"); mood("sad"); } hud(); }
+function hit(lane){
+  flash[lane] = performance.now();
+  if(!st || ac.state!=="running") return;
+  const now = ac.currentTime;
+  const n = st.notes.find(n => n.lane===lane && Math.abs(n.t-now)<=GOOD);
+  if(!n) return;
+  st.notes.splice(st.notes.indexOf(n),1);
+  const perfect = Math.abs(n.t-now)<=PERFECT;
+  st.combo++; points((perfect?100:50)*mult());
+  vibe(perfect?1.4:.7); judge(perfect?"PERFECT":"GOOD", perfect?"#ffd166":"#fff");
+  out = st.master; tone(now, n.midi+12, .15, n.wave, .08);
+  const x = W/2 + (lane-1.5)*hw()/4;
+  for(let i=0;i<(perfect?22:10);i++) sparks.push({x, y:H-105, vx:rand(-4,4), vy:rand(-9,-1), life:1, c:COLORS[lane]});
+  if(st.combo%25===0){ say("streak"); mood("happy"); }
+  hud();
+}
+
+function start(){
+  if(!ac){
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    noise = ac.createBuffer(1, ac.sampleRate*.2, ac.sampleRate);
+    const d = noise.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+  }
+  ac.resume();
+  const master = ac.createGain(); master.gain.value = .8; master.connect(ac.destination);
+  const now = ac.currentTime;
+  st = {master, notes:[], cards:[], score:0, combo:0, vibe:70, songs:1, judge:null, next:null, nextReq:now+4};
+  $("cards").innerHTML = ""; sparks = [];
+  $("overlay").classList.add("hide");
+  st.cur = makeSong(pick(SONGS), now);
+  showSong(); say("start"); mood("happy"); hud();
+}
+function menu(text, button){
+  $("intro").textContent = text; $("start").textContent = button;
+  $("overlay").classList.remove("hide");
+}
+function end(){
+  let best = 0;
+  try{ best = +localStorage.getItem("jennyBest2") || 0; localStorage.setItem("jennyBest2", Math.max(best, st.score)); }catch(e){}
+  st.master.disconnect(); $("cards").innerHTML = ""; mood("sad");
+  menu(`Everyone left the channel. You scored ${st.score.toLocaleString("en-US")} across ${st.songs} song(s).`, "REJOIN");
+  $("best").textContent = st.score>best ? "New high score!" : "High score: "+best.toLocaleString("en-US");
+  st = null;
+}
+function pause(){
+  if(!st || ac.state!=="running") return;
+  ac.suspend(); menu("Paused. Jenny is waiting.", "RESUME");
+}
+$("start").onclick = () => {
+  $("start").blur();
+  if(st){ ac.resume(); $("overlay").classList.add("hide"); } else start();
+};
+document.addEventListener("visibilitychange", () => { if(document.hidden) pause(); });
+addEventListener("blur", pause);
+addEventListener("keydown", e => {
+  const lane = KEYS.indexOf(e.key);
+  if(lane>=0){ e.preventDefault(); held[lane]=true; if(!e.repeat) hit(lane); return; }
+  if(e.repeat || e.ctrlKey || e.metaKey) return;
+  const k = e.key.toLowerCase();
+  if(k==="q") answer(true);
+  else if(k==="r") answer(false);
+  else if(k==="escape") pause();
+});
+addEventListener("keyup", e => { const l = KEYS.indexOf(e.key); if(l>=0) held[l]=false; });
+
+// ---------- drawing ----------
+const hw = () => Math.max(340, Math.min(540, W*.36)); // highway width at the hit line
+function arrow(x, y, size, angle, color, fill){
+  g.save(); g.translate(x,y); g.rotate(angle); g.beginPath();
+  [[0,-1],[1,0],[.45,0],[.45,.9],[-.45,.9],[-.45,0],[-1,0]].forEach((p,i)=>g[i?"lineTo":"moveTo"](p[0]*size,p[1]*size));
+  g.closePath(); g.lineJoin="round"; g.shadowColor=color; g.shadowBlur=fill?24:10;
+  if(fill){ g.fillStyle=color; g.fill(); g.strokeStyle="#ffffffcc"; g.lineWidth=2; }
+  else { g.strokeStyle=color; g.lineWidth=3; }
+  g.stroke(); g.restore();
+}
+function quad(x1,w1,y1,x2,w2,y2){
+  g.beginPath(); g.moveTo(x1,y1); g.lineTo(x1+w1,y1); g.lineTo(x2+w2,y2); g.lineTo(x2,y2); g.closePath();
+}
+function draw(){
+  const t = performance.now(), now = st ? ac.currentTime : t/1000;
+  const beat = st ? 60/st.cur.song.bpm : .6;
+  const phase = (((now-(st?st.cur.lead:0))/beat)%1+1)%1, pulse = Math.pow(1-phase,3);
+  const color = st ? st.cur.song.color : "#7c5cff";
+  const top = 10 + H*.44, hitY = H-105, cx = W/2, w = hw();
+  const sc = z => 1/(1+1.4*z), Y = z => top + (hitY-top)*(sc(z)-sc(1))/(1-sc(1));
+  const S = z => .3 + .7*(Y(z)-top)/(hitY-top); // width follows height, so edges stay straight
+  g.fillStyle = "#07060f"; g.fillRect(0,0,W,H);
+  const glow = g.createRadialGradient(cx,top,0,cx,top,H*(.8+pulse*.12));
+  glow.addColorStop(0,color+"66"); glow.addColorStop(1,color+"00");
+  g.fillStyle = glow; g.fillRect(0,0,W,H);
+  for(let i=0;i<48;i++){ // equaliser skyline
+    const h = 18 + 70*Math.abs(Math.sin(i*1.7+t/420))*(.35+pulse);
+    g.fillStyle = color+"22"; g.fillRect(i*W/48+3, H-h, W/48-6, h);
+  }
+  // highway
+  quad(cx-w*.15, w*.3, top, cx-w/2*S(-.12), w*S(-.12), H);
+  const road = g.createLinearGradient(0,top,0,H);
+  road.addColorStop(0,"#120e2600"); road.addColorStop(.3,"#120e26dd"); road.addColorStop(1,"#1b1538f2");
+  g.fillStyle = road; g.fill();
+  for(let i=0;i<=4;i++){
+    g.strokeStyle = i%4 ? "#ffffff14" : color; g.lineWidth = i%4 ? 1 : 3;
+    g.beginPath(); g.moveTo(cx+(i-2)*w/4*S(1), top); g.lineTo(cx+(i-2)*w/4*S(-.12), H); g.stroke();
+  }
+  for(let k=0;k<6;k++){ // beat lines
+    const z = (k-phase)*beat/LEAD; if(z<0||z>1) continue;
+    g.fillStyle = "#ffffff14"; g.fillRect(cx-w/2*S(z), Y(z), w*S(z), 1);
+  }
+  g.shadowColor = color; g.shadowBlur = 16+pulse*20; g.fillStyle = "#fff"; g.fillRect(cx-w/2, hitY-1, w, 2); g.shadowBlur = 0;
+  for(let i=0;i<4;i++){
+    const x = cx+(i-1.5)*w/4, lit = Math.max(0, 1-(t-flash[i])/200);
+    if(lit>0 || held[i]){
+      const beam = g.createLinearGradient(0,hitY,0,hitY-260);
+      beam.addColorStop(0,COLORS[i]); beam.addColorStop(1,COLORS[i]+"00");
+      g.globalAlpha = Math.max(lit, held[i]?.5:0)*.55; g.fillStyle = beam;
+      g.fillRect(x-w/8+4, hitY-260, w/4-8, 260); g.globalAlpha = 1;
+    }
+    arrow(x, hitY, w*.062*(1+lit*.2), ANGLE[i], COLORS[i], held[i]);
+  }
+  if(st){
+    for(let i=st.notes.length-1;i>=0;i--){
+      const n = st.notes[i], z = (n.t-now)/LEAD; if(z>1 || z<-.12) continue;
+      g.globalAlpha = Math.min(1, (1-z)*5);
+      arrow(cx+(n.lane-1.5)*w/4*S(z), Y(z), w*.062*S(z), ANGLE[n.lane], COLORS[n.lane], true);
+      g.globalAlpha = 1;
+    }
+    g.textAlign = "center";
+    if(st.judge && now-st.judge.t<.4){
+      g.font = "800 26px Unbounded,sans-serif"; g.fillStyle = st.judge.color;
+      g.shadowColor = st.judge.color; g.shadowBlur = 20; g.fillText(st.judge.text, cx, hitY-90); g.shadowBlur = 0;
+    }
+  }
+  sparks = sparks.filter(p => (p.life-=.025)>0);
+  for(const p of sparks){
+    p.x+=p.vx; p.y+=p.vy; p.vy+=.35;
+    g.globalAlpha = p.life; g.fillStyle = p.c; g.fillRect(p.x-2,p.y-2,4,4);
+  }
+  g.globalAlpha = 1;
+  animateJenny(t, pulse, color);
+}
+
+function animateJenny(t, pulse, color){
+  const side = st ? Math.floor((ac.currentTime-st.cur.lead)/(60/st.cur.song.bpm))&1 : 0;
+  const sway = Math.sin(t/700)*2, bob = pulse*6;
+  for(const id of ["head","head2"]) $(id).setAttribute("transform", `translate(0 ${bob}) rotate(${sway} 200 150)`);
+  $("body").style.transform = `translateY(${pulse*2}px)`;
+  [["L",135,92,100],["R",265,308,300]].forEach(([k,from,elbow,x],i) => {
+    const y = 248 - (side===i ? (1-pulse)*12 : 0); // hands take turns tapping the decks
+    $("arm"+k).setAttribute("d", `M${from} 206Q${elbow} 214 ${x} ${y}`);
+    $("hand"+k).setAttribute("cy", y+5);
+  });
+  document.querySelectorAll(".eq").forEach((e,i) => {
+    const h = 6 + 22*Math.abs(Math.sin(i*1.9+t/170))*(.4+pulse*.6);
+    e.setAttribute("y", 283-h); e.setAttribute("height", h); e.setAttribute("fill", color);
+  });
+  document.querySelectorAll(".led").forEach(e => e.setAttribute("fill", color));
+  if(moodUntil && t>moodUntil && st){ $("face").innerHTML = FACES.ok; moodUntil = 0; }
+  else if(!moodUntil && $("overlay").classList.contains("hide")){
+    const face = t%4200<130 ? "blink" : "ok";
+    if($("face").dataset.f!==face){ $("face").dataset.f = face; $("face").innerHTML = FACES[face]; }
+  }
+}
+function update(){
+  const now = ac.currentTime;
+  while(st.notes.length){
+    const late = st.notes.findIndex(n => now-n.t > GOOD);
+    if(late<0) break;
+    st.notes.splice(late,1); miss();
+  }
+  if(st.next && now>=st.next.from) promote();
+  else if(!st.next && now>st.cur.until-LEAD){ // autoplay when nobody picked a song
+    st.next = makeSong(pick(SONGS.filter(s=>s.name!==st.cur.song.name)), Math.max(now, st.cur.until-.3));
+  }
+  for(const c of [...st.cards]){
+    const left = c.until-now;
+    if(left<=0){
+      points(-300); vibe(-8); say("expired"); mood("sad");
+      popup("-300 IGNORED", "#ff4568", c.x+125, c.y); drop(c); hud(); continue;
+    }
+    const urgency = 1-left/LIFE, a = 14*urgency*urgency*urgency + 1.5*urgency; // shakes harder and harder
+    c.el.style.transform = `translate(${rand(-a,a)}px,${rand(-a,a)}px) rotate(${rand(-a,a)*.3}deg)`;
+    c.fill.style.width = left/LIFE*100+"%";
+  }
+  st.cards.forEach((c,i) => c.el.classList.toggle("active", i===0));
+  if(now>st.nextReq){
+    if(st.cards.length<3) spawn(now);
+    st.nextReq = now + rand(2.5, 9) * Math.max(.6, 1-st.songs*.06); // busier over time
+  }
+  $("next").textContent = st.next ? `Next: ${st.next.song.name} in ${Math.max(1,Math.ceil(st.next.from-now))}` : "";
+  $("prog").style.width = Math.max(0, Math.min(100,(now-st.cur.from)/(st.cur.until-st.cur.from)*100))+"%";
+  if(st.vibe<=0) end();
+}
+function frame(){
+  requestAnimationFrame(frame);
+  if(st && ac.state!=="running") return;
+  if(st) update();
+  draw();
+}
+if(!matchMedia("(any-pointer:fine)").matches || innerWidth<900){
+  $("intro").textContent = "DJ Jenny needs a PC: a keyboard and a window at least 900 px wide. Widen the window and reload.";
+  $("start").classList.add("hide");
+}
+resize(); $("face").innerHTML = FACES.ok; frame();
+</script>
+</body>
+</html>
