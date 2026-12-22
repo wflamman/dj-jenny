@@ -2,7 +2,7 @@
 
 **A neon rhythm game where you run the hottest (and most chaotic) voice channel on the server.**
 
-[**▶ Play now**](https://YOUR-USERNAME.github.io/dj-jenny/) · PC and keyboard only
+[**▶ Play now**](https://wflamman.github.io/dj-jenny/) · PC and keyboard only
 
 ![DJ Jenny gameplay](screenshot.png)
 
